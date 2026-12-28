@@ -1,52 +1,6 @@
 # Sistema de Matrícula Acadêmica | Banco de Dados II
 
-[![Testes](https://github.com/PedroAyan/banco-de-dados-ii-trabalho/actions/workflows/test.yml/badge.svg)](https://github.com/PedroAyan/banco-de-dados-ii-trabalho/actions/workflows/test.yml)
-
 Fizemos um banco para acompanhar a matrícula de um aluno, desde a escolha da turma até o resultado no histórico. No Marco 1, montamos 16 tabelas com 18 chaves estrangeiras e escrevemos 10 consultas. A carga de exemplo tem 120 alunos, 10 turmas, 360 matrículas e 360 históricos. No Marco 2, adicionamos views, índices, permissões por perfil e um script de backup e restauração. Também testamos o que acontece quando dois alunos tentam pegar a última vaga ao mesmo tempo.
-
-## API de matrícula em NestJS e TypeScript
-
-A API é uma extensão do trabalho em grupo. O roteiro original de banco de dados continua disponível [abaixo](#baixar-e-preparar-na-sala) e pode ser executado sem Node.js.
-
-Para consultar vagas, a API combina as views de oferta e ocupação. Ao receber uma matrícula, chama a função `academico.matricular_bloqueio` em READ COMMITTED. A função bloqueia a linha da turma antes de contar as matrículas ativas. Assim, a segunda solicitação aguarda a primeira terminar e verifica a capacidade atualizada.
-
-### Execução local
-
-Use Node.js 24 e PostgreSQL 17. Em uma instância local dedicada, execute `docker compose up -d --wait` e siga a ordem dos scripts 01 a 07 indicada neste README para um banco novo. Se o banco já estiver preparado, pule essa etapa. Para uso da API, crie um login com o perfil `secretaria` e senha própria. No psql, execute `CREATE ROLE api_matricula LOGIN IN ROLE secretaria;` e defina a senha com `\password api_matricula`.
-
-Na raiz do projeto, substitua SENHA pela senha codificada para URL e rode no PowerShell:
-
-```powershell
-npm ci
-npm run build
-$env:DATABASE_URL = "postgres://api_matricula:SENHA@127.0.0.1:5432/matricula_academica"
-$env:API_TOKEN = node -p "require('node:crypto').randomBytes(32).toString('hex')"
-$headers = @{ Authorization = "Bearer $env:API_TOKEN" }
-$api = Start-Process node -ArgumentList 'dist/main.js' -WindowStyle Hidden -PassThru
-```
-
-O servidor escuta somente em `127.0.0.1:3000`. Execute os exemplos na mesma sessão e encerre o servidor com `Stop-Process -Id $api.Id` ao terminar. Para acompanhar os logs em primeiro plano, use `npm start`. O token compartilhado serve para demonstração local da secretaria. Mantenha-o fora do repositório.
-
-```powershell
-$base = "http://127.0.0.1:3000"
-Invoke-RestMethod "$base/turmas" -Headers $headers
-Invoke-RestMethod "$base/matriculas/1" -Headers $headers
-# Grava uma matrícula. Escolha um aluno e uma turma disponíveis na base de demonstração.
-Invoke-RestMethod "$base/matriculas" -Method Post -Headers $headers -ContentType "application/json" -Body '{"alunoId":42,"turmaId":1}'
-```
-
-O POST retorna HTTP 201 com `id_matricula`. IDs inválidos retornam 400, falhas de autenticação retornam 401, registros inexistentes retornam 404 e turma lotada ou matrícula duplicada retorna 409.
-
-### Teste de integração
-
-O [teste HTTP](tests/api.test.cjs) cria um banco temporário com nome aleatório, aplica os scripts necessários e deixa uma vaga na turma 1. Dois alunos disputam a vaga em requisições paralelas. O teste exige uma resposta 201 e outra 409, confere o histórico e verifica se restam zero vagas. Ao final, remove o banco temporário. Use uma instância de testes com permissão para criar bancos e instalar btree_gist.
-
-```powershell
-$env:TEST_DATABASE_URL = "postgres://postgres:postgres@127.0.0.1:5432/postgres"
-npm test
-```
-
-O GitHub Actions executa esse teste com PostgreSQL 17 em cada push e pull request.
 
 ## Baixar e preparar na sala
 
